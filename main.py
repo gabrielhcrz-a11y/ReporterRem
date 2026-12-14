@@ -17,7 +17,7 @@ from kivy.uix.button import Button
 from kivy.uix.popup import Popup
 from kivy.uix.image import Image
 from kivy.core.window import Window
-from kivy.graphics import Color, RoundedRectangle, Line
+from kivy.graphics import Color, Rectangle, RoundedRectangle, Line
 from kivy.utils import platform
 
 CAMINHO_DB = 'relatorios_rem_interno.db'
@@ -128,8 +128,9 @@ class RoundedTextInput(TextInput):
         super().__init__(**kwargs)
         self.background_normal = ''
         self.background_active = ''
-        self.background_color = (0, 0, 0, 0)
-        self.foreground_color = (0.12, 0.12, 0.15, 1)
+        self.background_color = (1, 1, 1, 0)
+        self.foreground_color = (0, 0, 0, 1)
+        self.hint_text_color = (0.45, 0.45, 0.45, 1)
         self.cursor_color = (0.95, 0.5, 0.1, 1)
         self.font_name = FONTE_APP
         self.radius = radius
@@ -137,7 +138,9 @@ class RoundedTextInput(TextInput):
         with self.canvas.before:
             Color(1, 1, 1, 1)
             self._bg_rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[self.radius])
-            Color(0.82, 0.85, 0.88, 1)
+
+        with self.canvas.after:
+            Color(0.75, 0.78, 0.82, 1)
             self._border = Line(rounded_rectangle=(self.x, self.y, self.width, self.height, self.radius), width=1.5)
 
         self.bind(pos=self._atualizar_canvas, size=self._atualizar_canvas)
@@ -261,11 +264,26 @@ class RelatorioManutencaoApp(App):
         Window.softinput_mode = "below_target"
 
         root = ScrollView(size_hint=(1, 1))
+        with root.canvas.before:
+            Color(1, 1, 1, 1)
+            self._root_bg = Rectangle(pos=root.pos, size=root.size)
+        root.bind(
+            pos=lambda inst, val: setattr(self._root_bg, 'pos', val),
+            size=lambda inst, val: setattr(self._root_bg, 'size', val)
+        )
+
         self.layout = BoxLayout(orientation='vertical', padding=40, spacing=30, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
+        with self.layout.canvas.before:
+            Color(1, 1, 1, 1)
+            self._layout_bg = Rectangle(pos=self.layout.pos, size=self.layout.size)
+        self.layout.bind(
+            pos=lambda inst, val: setattr(self._layout_bg, 'pos', val),
+            size=lambda inst, val: setattr(self._layout_bg, 'size', val)
+        )
 
         def titulo_empresa(texto):
-            lbl = Label(text=texto, size_hint_y=None, height=50, font_size=40, bold=True, color=(0.4, 0.4, 0.4, 1), font_name=FONTE_APP)
+            lbl = Label(text=texto, size_hint_y=None, height=50, font_size=40, bold=True, color=(0.2, 0.2, 0.2, 1), font_name=FONTE_APP)
             self.layout.add_widget(lbl)
 
         def titulo(texto):
@@ -278,7 +296,7 @@ class RelatorioManutencaoApp(App):
 
         def criar_campo(titulo_texto, altura_input=120, multilinhas=False):
             box = BoxLayout(orientation='vertical', size_hint_y=None, height=altura_input + 60, spacing=10)
-            lbl = Label(text=titulo_texto, size_hint_y=None, height=50, font_size=36, bold=True, color=(0.25, 0.28, 0.32, 1), halign="left", valign="bottom", font_name=FONTE_APP)
+            lbl = Label(text=titulo_texto, size_hint_y=None, height=50, font_size=36, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", valign="bottom", font_name=FONTE_APP)
             lbl.bind(size=lbl.setter('text_size'))
             box.add_widget(lbl)
             campo = RoundedTextInput(
@@ -291,12 +309,12 @@ class RelatorioManutencaoApp(App):
 
         def criar_seletor_data(titulo_texto):
             box = BoxLayout(orientation='vertical', size_hint_y=None, height=180, spacing=10)
-            lbl = Label(text=titulo_texto, size_hint_y=None, height=50, font_size=36, bold=True, color=(0.25, 0.28, 0.32, 1), halign="left", font_name=FONTE_APP)
+            lbl = Label(text=titulo_texto, size_hint_y=None, height=50, font_size=36, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", font_name=FONTE_APP)
             lbl.bind(size=lbl.setter('text_size'))
             box.add_widget(lbl)
             btn = RoundedButton(
                 text=datetime.now().strftime('%d/%m/%Y'), size_hint_y=None, height=120, font_size=42,
-                bg_color=(0.94, 0.95, 0.97, 1), color=(0.15, 0.15, 0.2, 1), bold=True
+                bg_color=(0.92, 0.93, 0.95, 1), color=(0.05, 0.05, 0.05, 1), bold=True
             )
             btn.bind(on_press=self.abrir_calendario)
             box.add_widget(btn)
@@ -314,7 +332,7 @@ class RelatorioManutencaoApp(App):
         titulo("📋 Reporte de Mantenimiento")
 
         box_tipo = BoxLayout(orientation='vertical', size_hint_y=None, height=180, spacing=10)
-        lbl_tipo = Label(text="🔧 Tipo:", size_hint_y=None, height=50, font_size=36, bold=True, color=(0.25, 0.28, 0.32, 1), halign="left", font_name=FONTE_APP)
+        lbl_tipo = Label(text="🔧 Tipo:", size_hint_y=None, height=50, font_size=36, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", font_name=FONTE_APP)
         lbl_tipo.bind(size=lbl_tipo.setter('text_size'))
         box_tipo.add_widget(lbl_tipo)
         self.spin_tipo = RoundedSpinner(
@@ -342,7 +360,7 @@ class RelatorioManutencaoApp(App):
         self.lista_trabalhos = []
         self.adicionar_trabalho(None)
 
-        btn_add = RoundedButton(text="➕ Agregar Equipo y Acción", size_hint_y=None, height=120, font_size=38, bg_color=(0.95, 0.65, 0.2, 1), bold=True)
+        btn_add = RoundedButton(text="➕ Agregar Equipo y Acción", size_hint_y=None, height=120, font_size=38, bg_color=(0.95, 0.65, 0.2, 1), color=(1, 1, 1, 1), bold=True)
         btn_add.bind(on_press=self.adicionar_trabalho)
         self.layout.add_widget(btn_add)
 
@@ -353,29 +371,32 @@ class RelatorioManutencaoApp(App):
         self.layout.add_widget(Label(size_hint_y=None, height=20))
 
         box_bd = BoxLayout(orientation='horizontal', spacing=20, size_hint_y=None, height=135)
-        btn_guardar = RoundedButton(text="💾 Guardar", font_size=38, bold=True, bg_color=(0.12, 0.48, 0.85, 1))
+        btn_guardar = RoundedButton(text="💾 Guardar", font_size=38, bold=True, bg_color=(0.12, 0.48, 0.85, 1), color=(1, 1, 1, 1))
         btn_guardar.bind(on_press=self.guardar_registro)
-        btn_procurar = RoundedButton(text="🔍 Buscar", font_size=38, bold=True, bg_color=(0.95, 0.52, 0.12, 1))
+        btn_procurar = RoundedButton(text="🔍 Buscar", font_size=38, bold=True, bg_color=(0.95, 0.52, 0.12, 1), color=(1, 1, 1, 1))
         btn_procurar.bind(on_press=self.abrir_busca)
         box_bd.add_widget(btn_guardar)
         box_bd.add_widget(btn_procurar)
         self.layout.add_widget(box_bd)
 
         box_export = BoxLayout(orientation='horizontal', spacing=20, size_hint_y=None, height=135)
-        btn_gerar = RoundedButton(text="📄 Generar PDF", font_size=38, bold=True, bg_color=(0.82, 0.22, 0.18, 1))
+        btn_gerar = RoundedButton(text="📄 Generar PDF", font_size=38, bold=True, bg_color=(0.82, 0.22, 0.18, 1), color=(1, 1, 1, 1))
         btn_gerar.bind(on_press=self.gerar_pdf)
-        btn_zap = RoundedButton(text="💬 WhatsApp", font_size=38, bold=True, bg_color=(0.1, 0.68, 0.32, 1))
+        btn_zap = RoundedButton(text="💬 WhatsApp", font_size=38, bold=True, bg_color=(0.1, 0.68, 0.32, 1), color=(1, 1, 1, 1))
         btn_zap.bind(on_press=self.enviar_whatsapp)
         box_export.add_widget(btn_gerar)
         box_export.add_widget(btn_zap)
         self.layout.add_widget(box_export)
 
-        btn_excel = RoundedButton(text="📊 Exportar Excel", size_hint_y=None, height=135, font_size=38, bold=True, bg_color=(0.1, 0.48, 0.26, 1))
+        btn_excel = RoundedButton(text="📊 Exportar Excel", size_hint_y=None, height=135, font_size=38, bold=True, bg_color=(0.1, 0.48, 0.26, 1), color=(1, 1, 1, 1))
         btn_excel.bind(on_press=self.exportar_excel)
         self.layout.add_widget(btn_excel)
 
-        self.lbl_status = Label(text="✅ Listo para usar", size_hint_y=None, height=80, font_size=34, color=(0.35, 0.38, 0.42, 1), font_name=FONTE_APP)
+        self.lbl_status = Label(text="✅ Listo para usar", size_hint_y=None, height=80, font_size=34, color=(0.15, 0.15, 0.15, 1), font_name=FONTE_APP)
         self.layout.add_widget(self.lbl_status)
+
+        lbl_dev = Label(text="Desarrollado por Gabriel Oliveira", size_hint_y=None, height=50, font_size=28, color=(0.45, 0.45, 0.45, 1), font_name=FONTE_APP)
+        self.layout.add_widget(lbl_dev)
 
         root.add_widget(self.layout)
         return root
@@ -393,9 +414,9 @@ class RelatorioManutencaoApp(App):
         except:
             dia_atual, mes_atual, ano_atual = datetime.now().strftime('%d/%m/%Y').split('/')
 
-        spin_dia = RoundedSpinner(text=dia_atual, values=dias, font_size=42, bg_color=(0.95, 0.55, 0.15, 1))
-        spin_mes = RoundedSpinner(text=mes_atual, values=meses, font_size=42, bg_color=(0.95, 0.55, 0.15, 1))
-        spin_ano = RoundedSpinner(text=ano_atual, values=anos, font_size=42, bg_color=(0.95, 0.55, 0.15, 1))
+        spin_dia = RoundedSpinner(text=dia_atual, values=dias, font_size=42, bg_color=(0.95, 0.55, 0.15, 1), color=(1, 1, 1, 1))
+        spin_mes = RoundedSpinner(text=mes_atual, values=meses, font_size=42, bg_color=(0.95, 0.55, 0.15, 1), color=(1, 1, 1, 1))
+        spin_ano = RoundedSpinner(text=ano_atual, values=anos, font_size=42, bg_color=(0.95, 0.55, 0.15, 1), color=(1, 1, 1, 1))
 
         linha_seletores.add_widget(spin_dia)
         linha_seletores.add_widget(Label(text="/", size_hint_x=None, width=25, font_size=50))
@@ -404,7 +425,7 @@ class RelatorioManutencaoApp(App):
         linha_seletores.add_widget(spin_ano)
 
         conteudo.add_widget(linha_seletores)
-        btn_confirmar = RoundedButton(text="✅ Confirmar Fecha", size_hint_y=None, height=120, font_size=38, bold=True, bg_color=(0.1, 0.68, 0.32, 1))
+        btn_confirmar = RoundedButton(text="✅ Confirmar Fecha", size_hint_y=None, height=120, font_size=38, bold=True, bg_color=(0.1, 0.68, 0.32, 1), color=(1, 1, 1, 1))
         conteudo.add_widget(btn_confirmar)
 
         popup = Popup(title="📅 Elija la Fecha", content=conteudo, size_hint=(0.95, 0.45), title_size=40, title_font=FONTE_APP)
@@ -419,11 +440,11 @@ class RelatorioManutencaoApp(App):
     def adicionar_trabalho(self, instancia, val_local="", val_acao=""):
         box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None, height=380)
 
-        lbl_local = Label(text="📍 Equipo:", size_hint_y=None, height=50, font_size=36, bold=True, color=(0.25, 0.28, 0.32, 1), halign="left", font_name=FONTE_APP)
+        lbl_local = Label(text="📍 Equipo:", size_hint_y=None, height=50, font_size=36, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", font_name=FONTE_APP)
         lbl_local.bind(size=lbl_local.setter('text_size'))
         campo_local = RoundedTextInput(text=val_local, size_hint_y=None, height=120, font_size=42, padding=[24, 24])
 
-        lbl_acao = Label(text="⚙️ Acción:", size_hint_y=None, height=50, font_size=36, bold=True, color=(0.25, 0.28, 0.32, 1), halign="left", font_name=FONTE_APP)
+        lbl_acao = Label(text="⚙️ Acción:", size_hint_y=None, height=50, font_size=36, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", font_name=FONTE_APP)
         lbl_acao.bind(size=lbl_acao.setter('text_size'))
         campo_acao = RoundedTextInput(text=val_acao, size_hint_y=None, height=120, font_size=42, padding=[24, 24])
 
@@ -462,7 +483,7 @@ class RelatorioManutencaoApp(App):
 
     def abrir_busca(self, instancia):
         conteudo = BoxLayout(orientation='vertical', spacing=20, padding=15)
-        btn_novo = RoundedButton(text="➕ Nuevo Reporte en Blanco", size_hint_y=None, height=120, font_size=38, bold=True, bg_color=(0.1, 0.65, 0.3, 1))
+        btn_novo = RoundedButton(text="➕ Nuevo Reporte en Blanco", size_hint_y=None, height=120, font_size=38, bold=True, bg_color=(0.1, 0.65, 0.3, 1), color=(1, 1, 1, 1))
         conteudo.add_widget(btn_novo)
         campo_filtro = RoundedTextInput(hint_text="🔍 Filtrar...", size_hint_y=None, height=100, font_size=38, multiline=False, padding=[20, 20])
         conteudo.add_widget(campo_filtro)
@@ -487,7 +508,7 @@ class RelatorioManutencaoApp(App):
 
             for reg in registros:
                 linha = BoxLayout(orientation='horizontal', spacing=10, size_hint_y=None, height=120)
-                btn = RoundedButton(text=f"📄 {reg[1]} | {reg[3]} | {reg[2] or 'Sin nombre'}", size_hint_x=0.8, font_size=32, bg_color=(0.93, 0.94, 0.96, 1), color=(0.1, 0.1, 0.1, 1))
+                btn = RoundedButton(text=f"📄 {reg[1]} | {reg[3]} | {reg[2] or 'Sin nombre'}", size_hint_x=0.8, font_size=32, bg_color=(0.93, 0.94, 0.96, 1), color=(0.05, 0.05, 0.05, 1))
                 btn.bind(on_press=lambda x, r_id=reg[0]: self.carregar_registro(r_id, popup))
 
                 btn_del = RoundedButton(text="🗑️", size_hint_x=0.2, font_size=38, bold=True, bg_color=(0.85, 0.18, 0.18, 1), color=(1, 1, 1, 1))
@@ -515,7 +536,7 @@ class RelatorioManutencaoApp(App):
             self.lista_trabalhos = []
             self.adicionar_trabalho(None)
             self.lbl_status.text = "🧹 Formulario limpio"
-            self.lbl_status.color = (0.35, 0.38, 0.42, 1)
+            self.lbl_status.color = (0.15, 0.15, 0.15, 1)
             popup.dismiss()
 
         btn_novo.bind(on_press=resetar_formulario)
@@ -525,8 +546,8 @@ class RelatorioManutencaoApp(App):
         conteudo = BoxLayout(orientation='vertical', spacing=20, padding=20)
         conteudo.add_widget(Label(text="⚠️ ¿Eliminar este reporte?", font_size=36, font_name=FONTE_APP))
         botoes = BoxLayout(orientation='horizontal', spacing=15, size_hint_y=None, height=110)
-        btn_sim = RoundedButton(text="🗑️ Sí, Eliminar", font_size=34, bold=True, bg_color=(0.85, 0.18, 0.18, 1))
-        btn_nao = RoundedButton(text="Cancelar", font_size=34, bold=True, bg_color=(0.45, 0.48, 0.52, 1))
+        btn_sim = RoundedButton(text="🗑️ Sí, Eliminar", font_size=34, bold=True, bg_color=(0.85, 0.18, 0.18, 1), color=(1, 1, 1, 1))
+        btn_nao = RoundedButton(text="Cancelar", font_size=34, bold=True, bg_color=(0.45, 0.48, 0.52, 1), color=(1, 1, 1, 1))
         botoes.add_widget(btn_sim)
         botoes.add_widget(btn_nao)
         conteudo.add_widget(botoes)
