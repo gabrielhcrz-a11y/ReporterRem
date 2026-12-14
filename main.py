@@ -307,13 +307,14 @@ class RelatorioManutencaoApp(App):
             self.layout.add_widget(box)
             return campo
 
-        def criar_seletor_data(titulo_texto):
+        def criar_seletor_data(titulo_texto, valor_inicial=None):
             box = BoxLayout(orientation='vertical', size_hint_y=None, height=180, spacing=10)
             lbl = Label(text=titulo_texto, size_hint_y=None, height=50, font_size=36, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", font_name=FONTE_APP)
             lbl.bind(size=lbl.setter('text_size'))
             box.add_widget(lbl)
+            texto_btn = datetime.now().strftime('%d/%m/%Y') if valor_inicial is None else valor_inicial
             btn = RoundedButton(
-                text=datetime.now().strftime('%d/%m/%Y'), size_hint_y=None, height=120, font_size=42,
+                text=texto_btn, size_hint_y=None, height=120, font_size=42,
                 bg_color=(0.92, 0.93, 0.95, 1), color=(0.05, 0.05, 0.05, 1), bold=True
             )
             btn.bind(on_press=self.abrir_calendario)
@@ -365,7 +366,7 @@ class RelatorioManutencaoApp(App):
         self.layout.add_widget(btn_add)
 
         subtitulo("⏳ Pendiente y Planificación")
-        self.btn_plan_data = criar_seletor_data("📅 Trabajos programados:")
+        self.btn_plan_data = criar_seletor_data("📅 Trabajos programados:", valor_inicial="")
         self.campo_plan_acoes = criar_campo("📝 Acciones:", altura_input=220, multilinhas=True)
 
         self.layout.add_widget(Label(size_hint_y=None, height=20))
@@ -428,13 +429,26 @@ class RelatorioManutencaoApp(App):
         btn_confirmar = RoundedButton(text="✅ Confirmar Fecha", size_hint_y=None, height=120, font_size=38, bold=True, bg_color=(0.1, 0.68, 0.32, 1), color=(1, 1, 1, 1))
         conteudo.add_widget(btn_confirmar)
 
-        popup = Popup(title="📅 Elija la Fecha", content=conteudo, size_hint=(0.95, 0.45), title_size=40, title_font=FONTE_APP)
+        altura_popup = 0.45
+        btn_limpar = None
+        if botao_clicado == self.btn_plan_data:
+            btn_limpar = RoundedButton(text="🧹 Limpiar Fecha", size_hint_y=None, height=110, font_size=36, bold=True, bg_color=(0.55, 0.58, 0.62, 1), color=(1, 1, 1, 1))
+            conteudo.add_widget(btn_limpar)
+            altura_popup = 0.55
+
+        popup = Popup(title="📅 Elija la Fecha", content=conteudo, size_hint=(0.95, altura_popup), title_size=40, title_font=FONTE_APP)
 
         def aplicar_data(instancia):
             botao_clicado.text = f"{spin_dia.text}/{spin_mes.text}/{spin_ano.text}"
             popup.dismiss()
 
+        def limpar_data(instancia):
+            botao_clicado.text = ""
+            popup.dismiss()
+
         btn_confirmar.bind(on_press=aplicar_data)
+        if btn_limpar:
+            btn_limpar.bind(on_press=limpar_data)
         popup.open()
 
     def adicionar_trabalho(self, instancia, val_local="", val_acao=""):
@@ -530,7 +544,7 @@ class RelatorioManutencaoApp(App):
             self.campo_rem.text = ""
             self.campo_apoio.text = ""
             self.campo_ausencias.text = ""
-            self.btn_plan_data.text = self.btn_data.text
+            self.btn_plan_data.text = ""
             self.campo_plan_acoes.text = ""
             self.trabalhos_container.clear_widgets()
             self.lista_trabalhos = []
@@ -587,7 +601,7 @@ class RelatorioManutencaoApp(App):
             self.campo_rem.text = reg[5]
             self.campo_apoio.text = reg[6]
             self.campo_ausencias.text = reg[7]
-            self.btn_plan_data.text = reg[8]
+            self.btn_plan_data.text = reg[8] or ""
             self.campo_plan_acoes.text = reg[9]
 
             self.trabalhos_container.clear_widgets()
@@ -743,5 +757,7 @@ class RelatorioManutencaoApp(App):
         webbrowser.open(f"https://wa.me/?text={texto_codificado}")
 
 
+if __name__ == "__main__":
+    RelatorioManutencaoApp().run()
 if __name__ == "__main__":
     RelatorioManutencaoApp().run()
