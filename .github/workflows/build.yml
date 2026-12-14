@@ -24,10 +24,11 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Instalar dependências do sistema
+      - name: Instalar dependências do sistema e fonte de emojis
         run: |
           sudo apt-get update
-          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev automake
+          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev automake fonts-symbola
+          find /usr/share/fonts -iname "*symbola*.ttf" -exec cp {} emoji.ttf \; -quit
 
       - name: Instalar Buildozer atualizado e Cython estável
         run: |
