@@ -759,5 +759,3 @@ class RelatorioManutencaoApp(App):
 
 if __name__ == "__main__":
     RelatorioManutencaoApp().run()
-if __name__ == "__main__":
-    RelatorioManutencaoApp().run()
