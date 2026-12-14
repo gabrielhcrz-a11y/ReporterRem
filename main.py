@@ -7,6 +7,7 @@ import os
 from datetime import datetime
 
 from kivy.app import App
+from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.label import Label
@@ -17,9 +18,42 @@ from kivy.uix.popup import Popup
 from kivy.uix.image import Image
 from kivy.core.window import Window
 from kivy.graphics import Color, RoundedRectangle, Line
+from kivy.utils import platform
 
 CAMINHO_DB = 'relatorios_rem_interno.db'
 CAMINHO_LOGO = 'logo.png'
+
+
+def solicitar_permissoes_android():
+    if platform == 'android':
+        try:
+            from android.permissions import request_permissions, Permission
+            request_permissions([
+                Permission.WRITE_EXTERNAL_STORAGE,
+                Permission.READ_EXTERNAL_STORAGE
+            ])
+        except Exception:
+            pass
+
+
+def obter_caminho_arquivo(nome_arquivo):
+    if platform == 'android':
+        pastas_tentativa = [
+            '/storage/emulated/0/Download',
+            '/storage/emulated/0/Documents',
+            '/storage/emulated/0/Android/data/com.remindustries.reporterem/files',
+        ]
+        for pasta in pastas_tentativa:
+            try:
+                os.makedirs(pasta, exist_ok=True)
+                teste = os.path.join(pasta, '.teste_rem')
+                with open(teste, 'w') as f:
+                    f.write('ok')
+                os.remove(teste)
+                return os.path.join(pasta, nome_arquivo), os.path.basename(pasta)
+            except Exception:
+                continue
+    return nome_arquivo, 'carpeta interna'
 
 
 def detectar_fonte_emoji():
@@ -140,7 +174,10 @@ class RelatorioManutencaoApp(App):
 
     def build(self):
         try:
-            return self.montar_interface()
+            solicitar_permissoes_android()
+            interface = self.montar_interface()
+            Clock.schedule_once(self.verificar_alarmes_hoje, 0.6)
+            return interface
         except Exception as e:
             root = ScrollView(size_hint=(1, 1))
             lbl_erro = Label(
@@ -151,11 +188,76 @@ class RelatorioManutencaoApp(App):
             root.add_widget(lbl_erro)
             return root
 
+    def verificar_alarmes_hoje(self, dt=None):
+        try:
+            hoje = datetime.now().strftime('%d/%m/%Y')
+            conn = sqlite3.connect(CAMINHO_DB)
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT id, data, tipo, responsavel, plan_acoes FROM relatorios WHERE plan_data = ? ORDER BY id DESC",
+                (hoje,)
+            )
+            registros = cursor.fetchall()
+            conn.close()
+
+            pendentes_hoje = [r for r in registros if (r[4] or '').strip()]
+            if not pendentes_hoje:
+                return
+
+            conteudo = BoxLayout(orientation='vertical', spacing=20, padding=20)
+            lbl_info = Label(
+                text=f"🔔 Tienes {len(pendentes_hoje)} trabajo(s) programado(s) para HOY ({hoje}):",
+                size_hint_y=None, height=90, font_size=34, bold=True,
+                color=(1, 0.85, 0.3, 1), halign="left", valign="middle", font_name=FONTE_APP
+            )
+            lbl_info.bind(size=lbl_info.setter('text_size'))
+            conteudo.add_widget(lbl_info)
+
+            scroll = ScrollView()
+            lista_box = BoxLayout(orientation='vertical', spacing=15, size_hint_y=None)
+            lista_box.bind(minimum_height=lista_box.setter('height'))
+            scroll.add_widget(lista_box)
+            conteudo.add_widget(scroll)
+
+            btn_fechar = RoundedButton(
+                text="✅ Entendido", size_hint_y=None, height=110,
+                font_size=36, bold=True, bg_color=(0.1, 0.68, 0.32, 1)
+            )
+            conteudo.add_widget(btn_fechar)
+
+            popup = Popup(
+                title="⏰ Alarma de Trabajos Programados",
+                content=conteudo, size_hint=(0.95, 0.75),
+                title_size=38, title_font=FONTE_APP
+            )
+
+            for reg in pendentes_hoje:
+                item_box = BoxLayout(orientation='vertical', spacing=8, size_hint_y=None, height=230)
+                lbl_item = Label(
+                    text=f"📅 Del reporte: {reg[1]} | {reg[2]}\n📝 {reg[4].strip()}",
+                    size_hint_y=None, height=130, font_size=30,
+                    color=(1, 1, 1, 1), halign="left", valign="top", font_name=FONTE_APP
+                )
+                lbl_item.bind(size=lbl_item.setter('text_size'))
+                btn_abrir = RoundedButton(
+                    text="📂 Abrir Reporte", size_hint_y=None, height=90,
+                    font_size=32, bold=True, bg_color=(0.95, 0.55, 0.15, 1)
+                )
+                btn_abrir.bind(on_press=lambda x, r_id=reg[0]: self.carregar_registro(r_id, popup))
+                item_box.add_widget(lbl_item)
+                item_box.add_widget(btn_abrir)
+                lista_box.add_widget(item_box)
+
+            btn_fechar.bind(on_press=popup.dismiss)
+            popup.open()
+        except Exception:
+            pass
+
     def montar_interface(self):
         iniciar_banco()
         self.id_atual = None
 
-        Window.clearcolor = (0.95, 0.96, 0.98, 1)
+        Window.clearcolor = (1, 1, 1, 1)
         Window.softinput_mode = "below_target"
 
         root = ScrollView(size_hint=(1, 1))
@@ -194,7 +296,7 @@ class RelatorioManutencaoApp(App):
             box.add_widget(lbl)
             btn = RoundedButton(
                 text=datetime.now().strftime('%d/%m/%Y'), size_hint_y=None, height=120, font_size=42,
-                bg_color=(1, 1, 1, 1), color=(0.15, 0.15, 0.2, 1), bold=True
+                bg_color=(0.94, 0.95, 0.97, 1), color=(0.15, 0.15, 0.2, 1), bold=True
             )
             btn.bind(on_press=self.abrir_calendario)
             box.add_widget(btn)
@@ -520,8 +622,9 @@ class RelatorioManutencaoApp(App):
                 ws.append([reg[0], reg[1], reg[2], reg[3], reg[4], reg[5], reg[6], reg[7], reg[8], reg[9], trab_texto])
 
             nome_xlsx = "Historial_Reportes_REM.xlsx"
-            wb.save(nome_xlsx)
-            self.lbl_status.text = "✅ ¡Excel creado internamente!"
+            caminho_final, pasta_destino = obter_caminho_arquivo(nome_xlsx)
+            wb.save(caminho_final)
+            self.lbl_status.text = f"✅ Excel guardado en {pasta_destino}"
             self.lbl_status.color = (0, 0.65, 0.2, 1)
         except Exception as erro:
             self.lbl_status.text = f"❌ Error Excel: {erro}"
@@ -585,8 +688,9 @@ class RelatorioManutencaoApp(App):
             pdf.multi_cell(0, 8, txt=f"Acciones: {texto_limpo(self.campo_plan_acoes.text)}")
 
             nome_arq = f"Reporte_Turno_{self.btn_data.text.replace('/', '-')}.pdf"
-            pdf.output(nome_arq)
-            self.lbl_status.text = "✅ ¡PDF creado internamente!"
+            caminho_final, pasta_destino = obter_caminho_arquivo(nome_arq)
+            pdf.output(caminho_final)
+            self.lbl_status.text = f"✅ PDF guardado en {pasta_destino}"
             self.lbl_status.color = (0, 0.65, 0.2, 1)
         except Exception as erro:
             self.lbl_status.text = f"❌ Error en el PDF: {erro}"
