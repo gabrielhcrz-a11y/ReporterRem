@@ -6,6 +6,8 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,ttf
 version = 1.0
 
+icon.filename = %(source.dir)s/logo.png
+
 requirements = python3,kivy,fpdf,openpyxl,et_xmlfile,pillow
 
 orientation = portrait
