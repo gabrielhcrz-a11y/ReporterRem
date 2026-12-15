@@ -4,6 +4,7 @@ import urllib.parse
 import webbrowser
 import traceback
 import os
+import shutil
 from datetime import datetime
 
 from kivy.app import App
@@ -36,24 +37,58 @@ def solicitar_permissoes_android():
             pass
 
 
-def obter_caminho_arquivo(nome_arquivo):
-    if platform == 'android':
-        pastas_tentativa = [
-            '/storage/emulated/0/Download',
-            '/storage/emulated/0/Documents',
-            '/storage/emulated/0/Android/data/com.remindustries.reporterem/files',
-        ]
-        for pasta in pastas_tentativa:
-            try:
-                os.makedirs(pasta, exist_ok=True)
-                teste = os.path.join(pasta, '.teste_rem')
-                with open(teste, 'w') as f:
-                    f.write('ok')
-                os.remove(teste)
-                return os.path.join(pasta, nome_arquivo), os.path.basename(pasta)
-            except Exception:
-                continue
-    return nome_arquivo, 'carpeta interna'
+def copiar_para_downloads_android(caminho_origem, nome_arquivo, mime_type):
+    if platform != 'android':
+        return caminho_origem, 'carpeta interna'
+
+    try:
+        from jnius import autoclass
+        BuildVersion = autoclass('android.os.Build$VERSION')
+        PythonActivity = autoclass('org.kivy.android.PythonActivity')
+        context = PythonActivity.mActivity
+
+        if BuildVersion.SDK_INT >= 29:
+            ContentValues = autoclass('android.content.ContentValues')
+            MediaStoreDownloads = autoclass('android.provider.MediaStore$Downloads')
+            MediaColumns = autoclass('android.provider.MediaStore$MediaColumns')
+            Environment = autoclass('android.os.Environment')
+
+            resolver = context.getContentResolver()
+            values = ContentValues()
+            values.put(MediaColumns.DISPLAY_NAME, nome_arquivo)
+            values.put(MediaColumns.MIME_TYPE, mime_type)
+            values.put(MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+
+            uri = resolver.insert(MediaStoreDownloads.EXTERNAL_CONTENT_URI, values)
+            if uri is not None:
+                output_stream = resolver.openOutputStream(uri)
+                with open(caminho_origem, 'rb') as f:
+                    while True:
+                        bloco = f.read(65536)
+                        if not bloco:
+                            break
+                        output_stream.write(bloco)
+                output_stream.flush()
+                output_stream.close()
+                return nome_arquivo, 'Download'
+    except Exception:
+        pass
+
+    try:
+        from jnius import autoclass
+        PythonActivity = autoclass('org.kivy.android.PythonActivity')
+        context = PythonActivity.mActivity
+        ext_dir = context.getExternalFilesDir(None)
+        if ext_dir is not None:
+            pasta = ext_dir.getAbsolutePath()
+            os.makedirs(pasta, exist_ok=True)
+            destino = os.path.join(pasta, nome_arquivo)
+            shutil.copy2(caminho_origem, destino)
+            return destino, 'Android/data/.../files'
+    except Exception:
+        pass
+
+    return caminho_origem, 'carpeta interna'
 
 
 def detectar_fonte_emoji():
@@ -658,8 +693,15 @@ class RelatorioManutencaoApp(App):
                 ws.append([reg[0], reg[1], reg[2], reg[3], reg[4], reg[5], reg[6], reg[7], reg[8], reg[9], trab_texto])
 
             nome_xlsx = "Historial_Reportes_REM.xlsx"
-            caminho_final, pasta_destino = obter_caminho_arquivo(nome_xlsx)
-            wb.save(caminho_final)
+            pasta_temp = self.user_data_dir if platform == 'android' else '.'
+            os.makedirs(pasta_temp, exist_ok=True)
+            caminho_temp = os.path.join(pasta_temp, nome_xlsx)
+            wb.save(caminho_temp)
+            _, pasta_destino = copiar_para_downloads_android(
+                caminho_temp,
+                nome_xlsx,
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            )
             self.lbl_status.text = f"✅ Excel guardado en {pasta_destino}"
             self.lbl_status.color = (0, 0.65, 0.2, 1)
         except Exception as erro:
@@ -724,8 +766,15 @@ class RelatorioManutencaoApp(App):
             pdf.multi_cell(0, 8, txt=f"Acciones: {texto_limpo(self.campo_plan_acoes.text)}")
 
             nome_arq = f"Reporte_Turno_{self.btn_data.text.replace('/', '-')}.pdf"
-            caminho_final, pasta_destino = obter_caminho_arquivo(nome_arq)
-            pdf.output(caminho_final)
+            pasta_temp = self.user_data_dir if platform == 'android' else '.'
+            os.makedirs(pasta_temp, exist_ok=True)
+            caminho_temp = os.path.join(pasta_temp, nome_arq)
+            pdf.output(caminho_temp)
+            _, pasta_destino = copiar_para_downloads_android(
+                caminho_temp,
+                nome_arq,
+                'application/pdf'
+            )
             self.lbl_status.text = f"✅ PDF guardado en {pasta_destino}"
             self.lbl_status.color = (0, 0.65, 0.2, 1)
         except Exception as erro:
