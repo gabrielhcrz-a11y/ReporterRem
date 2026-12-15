@@ -109,6 +109,7 @@ FONTE_APP = detectar_fonte_emoji()
 
 class RoundedButton(Button):
     def __init__(self, bg_color=(0.95, 0.55, 0.15, 1), radius=18, **kwargs):
+        kwargs.setdefault('bold', True)
         super().__init__(**kwargs)
         self.background_normal = ''
         self.background_down = ''
@@ -139,6 +140,7 @@ class RoundedButton(Button):
 
 class RoundedSpinner(Spinner):
     def __init__(self, bg_color=(0.95, 0.55, 0.15, 1), radius=18, **kwargs):
+        kwargs.setdefault('bold', True)
         super().__init__(**kwargs)
         self.background_normal = ''
         self.background_down = ''
@@ -195,6 +197,7 @@ def iniciar_banco():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             tipo TEXT,
             data TEXT,
+            turno TEXT,
             cargo TEXT,
             responsavel TEXT,
             rem TEXT,
@@ -205,6 +208,10 @@ def iniciar_banco():
             trabalhos TEXT
         )
     ''')
+    try:
+        cursor.execute("ALTER TABLE relatorios ADD COLUMN turno TEXT DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass
     conn.commit()
     conn.close()
 
@@ -221,7 +228,7 @@ class RelatorioManutencaoApp(App):
             root = ScrollView(size_hint=(1, 1))
             lbl_erro = Label(
                 text=f"ERROR DE CÓDIGO:\n\n{traceback.format_exc()}",
-                font_size=30, color=(1, 0, 0, 1), size_hint_y=None
+                font_size=30, bold=True, color=(1, 0, 0, 1), size_hint_y=None
             )
             lbl_erro.bind(texture_size=lbl_erro.setter('size'))
             root.add_widget(lbl_erro)
@@ -274,7 +281,7 @@ class RelatorioManutencaoApp(App):
                 item_box = BoxLayout(orientation='vertical', spacing=8, size_hint_y=None, height=230)
                 lbl_item = Label(
                     text=f"📅 Del reporte: {reg[1]} | {reg[2]}\n📝 {reg[4].strip()}",
-                    size_hint_y=None, height=130, font_size=34,
+                    size_hint_y=None, height=130, font_size=34, bold=True,
                     color=(1, 1, 1, 1), halign="left", valign="top", font_name=FONTE_APP
                 )
                 lbl_item.bind(size=lbl_item.setter('text_size'))
@@ -381,6 +388,7 @@ class RelatorioManutencaoApp(App):
         self.layout.add_widget(box_tipo)
 
         self.btn_data = criar_seletor_data("📅 Fecha:")
+        self.campo_turno = criar_campo("🕒 Turno:")
         self.campo_resp = criar_campo("👤 Responsable:")
         self.campo_cargo = criar_campo("👷 Cargo:")
 
@@ -429,10 +437,10 @@ class RelatorioManutencaoApp(App):
         btn_excel.bind(on_press=self.exportar_excel)
         self.layout.add_widget(btn_excel)
 
-        self.lbl_status = Label(text="✅ Listo para usar", size_hint_y=None, height=85, font_size=38, color=(0.15, 0.15, 0.15, 1), font_name=FONTE_APP)
+        self.lbl_status = Label(text="✅ Listo para usar", size_hint_y=None, height=85, font_size=38, bold=True, color=(0.15, 0.15, 0.15, 1), font_name=FONTE_APP)
         self.layout.add_widget(self.lbl_status)
 
-        lbl_dev = Label(text="Desarrollado por Gabriel Oliveira", size_hint_y=None, height=55, font_size=32, color=(0.45, 0.45, 0.45, 1), font_name=FONTE_APP)
+        lbl_dev = Label(text="Desarrollado por Gabriel Oliveira", size_hint_y=None, height=55, font_size=32, bold=True, color=(0.45, 0.45, 0.45, 1), font_name=FONTE_APP)
         self.layout.add_widget(lbl_dev)
 
         root.add_widget(self.layout)
@@ -451,14 +459,14 @@ class RelatorioManutencaoApp(App):
         except:
             dia_atual, mes_atual, ano_atual = datetime.now().strftime('%d/%m/%Y').split('/')
 
-        spin_dia = RoundedSpinner(text=dia_atual, values=dias, font_size=46, bg_color=(0.95, 0.55, 0.15, 1), color=(1, 1, 1, 1))
-        spin_mes = RoundedSpinner(text=mes_atual, values=meses, font_size=46, bg_color=(0.95, 0.55, 0.15, 1), color=(1, 1, 1, 1))
-        spin_ano = RoundedSpinner(text=ano_atual, values=anos, font_size=46, bg_color=(0.95, 0.55, 0.15, 1), color=(1, 1, 1, 1))
+        spin_dia = RoundedSpinner(text=dia_atual, values=dias, font_size=46, bold=True, bg_color=(0.95, 0.55, 0.15, 1), color=(1, 1, 1, 1))
+        spin_mes = RoundedSpinner(text=mes_atual, values=meses, font_size=46, bold=True, bg_color=(0.95, 0.55, 0.15, 1), color=(1, 1, 1, 1))
+        spin_ano = RoundedSpinner(text=ano_atual, values=anos, font_size=46, bold=True, bg_color=(0.95, 0.55, 0.15, 1), color=(1, 1, 1, 1))
 
         linha_seletores.add_widget(spin_dia)
-        linha_seletores.add_widget(Label(text="/", size_hint_x=None, width=25, font_size=54))
+        linha_seletores.add_widget(Label(text="/", size_hint_x=None, width=25, font_size=54, bold=True))
         linha_seletores.add_widget(spin_mes)
-        linha_seletores.add_widget(Label(text="/", size_hint_x=None, width=25, font_size=54))
+        linha_seletores.add_widget(Label(text="/", size_hint_x=None, width=25, font_size=54, bold=True))
         linha_seletores.add_widget(spin_ano)
 
         conteudo.add_widget(linha_seletores)
@@ -513,16 +521,16 @@ class RelatorioManutencaoApp(App):
         cursor = conn.cursor()
 
         if self.id_atual is None:
-            cursor.execute('''INSERT INTO relatorios (tipo, data, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos)
-                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-                           (self.spin_tipo.text, self.btn_data.text, self.campo_cargo.text, self.campo_resp.text,
+            cursor.execute('''INSERT INTO relatorios (tipo, data, turno, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                           (self.spin_tipo.text, self.btn_data.text, self.campo_turno.text, self.campo_cargo.text, self.campo_resp.text,
                             self.campo_rem.text, self.campo_apoio.text, self.campo_ausencias.text,
                             self.btn_plan_data.text, self.campo_plan_acoes.text, trabalhos_json))
             self.id_atual = cursor.lastrowid
             self.lbl_status.text = "✅ ¡Nuevo reporte guardado!"
         else:
-            cursor.execute('''UPDATE relatorios SET tipo=?, data=?, cargo=?, responsavel=?, rem=?, apoio=?, ausencias=?, plan_data=?, plan_acoes=?, trabalhos=? WHERE id=?''',
-                           (self.spin_tipo.text, self.btn_data.text, self.campo_cargo.text, self.campo_resp.text,
+            cursor.execute('''UPDATE relatorios SET tipo=?, data=?, turno=?, cargo=?, responsavel=?, rem=?, apoio=?, ausencias=?, plan_data=?, plan_acoes=?, trabalhos=? WHERE id=?''',
+                           (self.spin_tipo.text, self.btn_data.text, self.campo_turno.text, self.campo_cargo.text, self.campo_resp.text,
                             self.campo_rem.text, self.campo_apoio.text, self.campo_ausencias.text,
                             self.btn_plan_data.text, self.campo_plan_acoes.text, trabalhos_json, self.id_atual))
             self.lbl_status.text = "✅ ¡Cambios actualizados!"
@@ -558,7 +566,7 @@ class RelatorioManutencaoApp(App):
 
             for reg in registros:
                 linha = BoxLayout(orientation='horizontal', spacing=10, size_hint_y=None, height=125)
-                btn = RoundedButton(text=f"📄 {reg[1]} | {reg[3]} | {reg[2] or 'Sin nombre'}", size_hint_x=0.8, font_size=36, bg_color=(0.93, 0.94, 0.96, 1), color=(0.05, 0.05, 0.05, 1))
+                btn = RoundedButton(text=f"📄 {reg[1]} | {reg[3]} | {reg[2] or 'Sin nombre'}", size_hint_x=0.8, font_size=36, bold=True, bg_color=(0.93, 0.94, 0.96, 1), color=(0.05, 0.05, 0.05, 1))
                 btn.bind(on_press=lambda x, r_id=reg[0]: self.carregar_registro(r_id, popup))
 
                 btn_del = RoundedButton(text="🗑️", size_hint_x=0.2, font_size=42, bold=True, bg_color=(0.85, 0.18, 0.18, 1), color=(1, 1, 1, 1))
@@ -575,6 +583,7 @@ class RelatorioManutencaoApp(App):
             self.id_atual = None
             self.spin_tipo.text = 'Seleccione el Tipo'
             self.btn_data.text = datetime.now().strftime('%d/%m/%Y')
+            self.campo_turno.text = ""
             self.campo_cargo.text = ""
             self.campo_resp.text = ""
             self.campo_rem.text = ""
@@ -594,7 +603,7 @@ class RelatorioManutencaoApp(App):
 
     def confirmar_exclusao(self, id_registro, callback_atualizar, filtro_atual):
         conteudo = BoxLayout(orientation='vertical', spacing=20, padding=20)
-        conteudo.add_widget(Label(text="⚠️ ¿Eliminar este reporte?", font_size=40, font_name=FONTE_APP))
+        conteudo.add_widget(Label(text="⚠️ ¿Eliminar este reporte?", font_size=40, bold=True, font_name=FONTE_APP))
         botoes = BoxLayout(orientation='horizontal', spacing=15, size_hint_y=None, height=115)
         btn_sim = RoundedButton(text="🗑️ Sí, Eliminar", font_size=38, bold=True, bg_color=(0.85, 0.18, 0.18, 1), color=(1, 1, 1, 1))
         btn_nao = RoundedButton(text="Cancelar", font_size=38, bold=True, bg_color=(0.45, 0.48, 0.52, 1), color=(1, 1, 1, 1))
@@ -624,7 +633,10 @@ class RelatorioManutencaoApp(App):
     def carregar_registro(self, id_registro, popup):
         conn = sqlite3.connect(CAMINHO_DB)
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM relatorios WHERE id=?", (id_registro,))
+        cursor.execute(
+            "SELECT id, tipo, data, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos, turno FROM relatorios WHERE id=?",
+            (id_registro,)
+        )
         reg = cursor.fetchone()
         conn.close()
 
@@ -639,6 +651,7 @@ class RelatorioManutencaoApp(App):
             self.campo_ausencias.text = reg[7]
             self.btn_plan_data.text = reg[8] or ""
             self.campo_plan_acoes.text = reg[9]
+            self.campo_turno.text = reg[11] or ""
 
             self.trabalhos_container.clear_widgets()
             self.lista_trabalhos = []
@@ -662,7 +675,9 @@ class RelatorioManutencaoApp(App):
             import openpyxl
             conn = sqlite3.connect(CAMINHO_DB)
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM relatorios ORDER BY id DESC")
+            cursor.execute(
+                "SELECT id, tipo, data, turno, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos FROM relatorios ORDER BY id DESC"
+            )
             registros = cursor.fetchall()
             conn.close()
 
@@ -674,12 +689,12 @@ class RelatorioManutencaoApp(App):
             wb = openpyxl.Workbook()
             ws = wb.active
             ws.title = "Reportes REM"
-            ws.append(["ID", "Tipo", "Fecha", "Cargo", "Responsable", "REM", "Apoyo", "Ausencias", "Fecha Programada", "Acciones Programadas", "Trabajos Realizados"])
+            ws.append(["ID", "Tipo", "Fecha", "Turno", "Cargo", "Responsable", "REM", "Apoyo", "Ausencias", "Fecha Programada", "Acciones Programadas", "Trabajos Realizados"])
 
             for reg in registros:
                 trab_texto = ""
                 try:
-                    lista_t = json.loads(reg[10])
+                    lista_t = json.loads(reg[11])
                     partes = []
                     for t in lista_t:
                         eq = t.get("local", t.get("equipamento", "")).strip()
@@ -688,9 +703,9 @@ class RelatorioManutencaoApp(App):
                             partes.append(f"Equipo: {eq} - Acción: {ac}")
                     trab_texto = " | ".join(partes)
                 except:
-                    trab_texto = str(reg[10])
+                    trab_texto = str(reg[11])
 
-                ws.append([reg[0], reg[1], reg[2], reg[3], reg[4], reg[5], reg[6], reg[7], reg[8], reg[9], trab_texto])
+                ws.append([reg[0], reg[1], reg[2], reg[3] or "", reg[4], reg[5], reg[6], reg[7], reg[8], reg[9], reg[10], trab_texto])
 
             nome_xlsx = "Historial_Reportes_REM.xlsx"
             pasta_temp = self.user_data_dir if platform == 'android' else '.'
@@ -734,6 +749,7 @@ class RelatorioManutencaoApp(App):
             pdf.set_font("Arial", 'B', 12)
             pdf.cell(190, 8, txt=f"Tipo: {texto_limpo(self.spin_tipo.text)}", ln=True)
             pdf.cell(190, 8, txt=f"Fecha: {texto_limpo(self.btn_data.text)}", ln=True)
+            pdf.cell(190, 8, txt=f"Turno: {texto_limpo(self.campo_turno.text)}", ln=True)
             pdf.cell(190, 8, txt=f"Cargo: {texto_limpo(self.campo_cargo.text)}", ln=True)
             pdf.cell(190, 8, txt=f"Responsable: {texto_limpo(self.campo_resp.text)}", ln=True)
             pdf.ln(5)
@@ -789,6 +805,7 @@ class RelatorioManutencaoApp(App):
 
         texto += f"🔧 *Tipo:* {self.spin_tipo.text}\n"
         texto += f"📅 *Fecha:* {self.btn_data.text}\n"
+        texto += f"🕒 *Turno:* {self.campo_turno.text}\n"
         texto += f"👷 *Cargo:* {self.campo_cargo.text}\n"
         texto += f"👤 *Responsable:* {self.campo_resp.text}\n\n"
 
