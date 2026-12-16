@@ -25,6 +25,13 @@ CAMINHO_DB = 'relatorios_rem_interno.db'
 CAMINHO_LOGO = 'logo.png'
 
 
+def valor_ou_na(texto):
+    if texto is None:
+        return "N/A"
+    texto_limpo = str(texto).strip()
+    return texto_limpo if texto_limpo else "N/A"
+
+
 def solicitar_permissoes_android():
     if platform == 'android':
         try:
@@ -189,6 +196,19 @@ class RoundedTextInput(TextInput):
         self._border.rounded_rectangle = (self.x, self.y, self.width, self.height, self.radius)
 
 
+class BulletTextInput(RoundedTextInput):
+    def __init__(self, **kwargs):
+        kwargs['multiline'] = True
+        super().__init__(**kwargs)
+
+    def insert_text(self, substring, from_undo=False):
+        if substring == '\n':
+            return super().insert_text('\n- ', from_undo=from_undo)
+        if self.text == '' and not substring.startswith('- '):
+            return super().insert_text('- ' + substring, from_undo=from_undo)
+        return super().insert_text(substring, from_undo=from_undo)
+
+
 def iniciar_banco():
     conn = sqlite3.connect(CAMINHO_DB)
     cursor = conn.cursor()
@@ -205,11 +225,16 @@ def iniciar_banco():
             ausencias TEXT,
             plan_data TEXT,
             plan_acoes TEXT,
-            trabalhos TEXT
+            trabalhos TEXT,
+            equipamientos TEXT
         )
     ''')
     try:
         cursor.execute("ALTER TABLE relatorios ADD COLUMN turno TEXT DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass
+    try:
+        cursor.execute("ALTER TABLE relatorios ADD COLUMN equipamientos TEXT DEFAULT '[]'")
     except sqlite3.OperationalError:
         pass
     conn.commit()
@@ -409,6 +434,17 @@ class RelatorioManutencaoApp(App):
         btn_add.bind(on_press=self.adicionar_trabalho)
         self.layout.add_widget(btn_add)
 
+        self.equipamientos_container = BoxLayout(orientation='vertical', spacing=35, size_hint_y=None)
+        self.equipamientos_container.bind(minimum_height=self.equipamientos_container.setter('height'))
+        self.layout.add_widget(self.equipamientos_container)
+
+        self.lista_equipamientos = []
+        self.adicionar_equipamiento(None)
+
+        btn_add_equip = RoundedButton(text="➕ Agregar Equipamiento y Acción", size_hint_y=None, height=125, font_size=42, bg_color=(0.92, 0.52, 0.12, 1), color=(1, 1, 1, 1), bold=True)
+        btn_add_equip.bind(on_press=self.adicionar_equipamiento)
+        self.layout.add_widget(btn_add_equip)
+
         subtitulo("⏳ Pendiente y Planificación")
         self.btn_plan_data = criar_seletor_data("📅 Trabajos programados:", valor_inicial="")
         self.campo_plan_acoes = criar_campo("📝 Acciones:", altura_input=240, multilinhas=True)
@@ -496,7 +532,7 @@ class RelatorioManutencaoApp(App):
         popup.open()
 
     def adicionar_trabalho(self, instancia, val_local="", val_acao=""):
-        box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None, height=410)
+        box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None, height=480)
 
         lbl_local = Label(text="📍 Equipo:", size_hint_y=None, height=55, font_size=40, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", font_name=FONTE_APP)
         lbl_local.bind(size=lbl_local.setter('text_size'))
@@ -504,7 +540,7 @@ class RelatorioManutencaoApp(App):
 
         lbl_acao = Label(text="⚙️ Acción:", size_hint_y=None, height=55, font_size=40, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", font_name=FONTE_APP)
         lbl_acao.bind(size=lbl_acao.setter('text_size'))
-        campo_acao = RoundedTextInput(text=val_acao, size_hint_y=None, height=130, font_size=48, padding=[24, 24])
+        campo_acao = BulletTextInput(text=val_acao, size_hint_y=None, height=200, font_size=48, padding=[24, 24])
 
         box.add_widget(lbl_local)
         box.add_widget(campo_local)
@@ -515,24 +551,45 @@ class RelatorioManutencaoApp(App):
         self.trabalhos_container.add_widget(box)
         self.lista_trabalhos.append({"local": campo_local, "acao": campo_acao})
 
+    def adicionar_equipamiento(self, instancia, val_equip="", val_acao=""):
+        box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None, height=480)
+
+        lbl_equip = Label(text="🏭 Equipamiento:", size_hint_y=None, height=55, font_size=40, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", font_name=FONTE_APP)
+        lbl_equip.bind(size=lbl_equip.setter('text_size'))
+        campo_equip = RoundedTextInput(text=val_equip, size_hint_y=None, height=130, font_size=48, padding=[24, 24])
+
+        lbl_acao = Label(text="⚙️ Acción:", size_hint_y=None, height=55, font_size=40, bold=True, color=(0.1, 0.1, 0.1, 1), halign="left", font_name=FONTE_APP)
+        lbl_acao.bind(size=lbl_acao.setter('text_size'))
+        campo_acao = BulletTextInput(text=val_acao, size_hint_y=None, height=200, font_size=48, padding=[24, 24])
+
+        box.add_widget(lbl_equip)
+        box.add_widget(campo_equip)
+        box.add_widget(Label(size_hint_y=None, height=10))
+        box.add_widget(lbl_acao)
+        box.add_widget(campo_acao)
+
+        self.equipamientos_container.add_widget(box)
+        self.lista_equipamientos.append({"equipamiento": campo_equip, "acao": campo_acao})
+
     def guardar_registro(self, instancia):
         trabalhos_json = json.dumps([{"local": t["local"].text, "acao": t["acao"].text} for t in self.lista_trabalhos])
+        equipamientos_json = json.dumps([{"equipamiento": e["equipamiento"].text, "acao": e["acao"].text} for e in self.lista_equipamientos])
         conn = sqlite3.connect(CAMINHO_DB)
         cursor = conn.cursor()
 
         if self.id_atual is None:
-            cursor.execute('''INSERT INTO relatorios (tipo, data, turno, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos)
-                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            cursor.execute('''INSERT INTO relatorios (tipo, data, turno, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos, equipamientos)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
                            (self.spin_tipo.text, self.btn_data.text, self.campo_turno.text, self.campo_cargo.text, self.campo_resp.text,
                             self.campo_rem.text, self.campo_apoio.text, self.campo_ausencias.text,
-                            self.btn_plan_data.text, self.campo_plan_acoes.text, trabalhos_json))
+                            self.btn_plan_data.text, self.campo_plan_acoes.text, trabalhos_json, equipamientos_json))
             self.id_atual = cursor.lastrowid
             self.lbl_status.text = "✅ ¡Nuevo reporte guardado!"
         else:
-            cursor.execute('''UPDATE relatorios SET tipo=?, data=?, turno=?, cargo=?, responsavel=?, rem=?, apoio=?, ausencias=?, plan_data=?, plan_acoes=?, trabalhos=? WHERE id=?''',
+            cursor.execute('''UPDATE relatorios SET tipo=?, data=?, turno=?, cargo=?, responsavel=?, rem=?, apoio=?, ausencias=?, plan_data=?, plan_acoes=?, trabalhos=?, equipamientos=? WHERE id=?''',
                            (self.spin_tipo.text, self.btn_data.text, self.campo_turno.text, self.campo_cargo.text, self.campo_resp.text,
                             self.campo_rem.text, self.campo_apoio.text, self.campo_ausencias.text,
-                            self.btn_plan_data.text, self.campo_plan_acoes.text, trabalhos_json, self.id_atual))
+                            self.btn_plan_data.text, self.campo_plan_acoes.text, trabalhos_json, equipamientos_json, self.id_atual))
             self.lbl_status.text = "✅ ¡Cambios actualizados!"
 
         conn.commit()
@@ -594,6 +651,9 @@ class RelatorioManutencaoApp(App):
             self.trabalhos_container.clear_widgets()
             self.lista_trabalhos = []
             self.adicionar_trabalho(None)
+            self.equipamientos_container.clear_widgets()
+            self.lista_equipamientos = []
+            self.adicionar_equipamiento(None)
             self.lbl_status.text = "🧹 Formulario limpio"
             self.lbl_status.color = (0.15, 0.15, 0.15, 1)
             popup.dismiss()
@@ -634,7 +694,7 @@ class RelatorioManutencaoApp(App):
         conn = sqlite3.connect(CAMINHO_DB)
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT id, tipo, data, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos, turno FROM relatorios WHERE id=?",
+            "SELECT id, tipo, data, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos, turno, equipamientos FROM relatorios WHERE id=?",
             (id_registro,)
         )
         reg = cursor.fetchone()
@@ -665,6 +725,17 @@ class RelatorioManutencaoApp(App):
             except:
                 self.adicionar_trabalho(None)
 
+            self.equipamientos_container.clear_widgets()
+            self.lista_equipamientos = []
+            try:
+                equipamientos = json.loads(reg[12] or "[]")
+                for e in equipamientos:
+                    self.adicionar_equipamiento(None, e.get("equipamiento", ""), e.get("acao", ""))
+                if not equipamientos:
+                    self.adicionar_equipamiento(None)
+            except:
+                self.adicionar_equipamiento(None)
+
             self.lbl_status.text = "📂 ¡Registro cargado!"
             self.lbl_status.color = (0.1, 0.65, 0.2, 1)
             popup.dismiss()
@@ -676,7 +747,7 @@ class RelatorioManutencaoApp(App):
             conn = sqlite3.connect(CAMINHO_DB)
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT id, tipo, data, turno, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos FROM relatorios ORDER BY id DESC"
+                "SELECT id, tipo, data, turno, cargo, responsavel, rem, apoio, ausencias, plan_data, plan_acoes, trabalhos, equipamientos FROM relatorios ORDER BY id DESC"
             )
             registros = cursor.fetchall()
             conn.close()
@@ -689,7 +760,7 @@ class RelatorioManutencaoApp(App):
             wb = openpyxl.Workbook()
             ws = wb.active
             ws.title = "Reportes REM"
-            ws.append(["ID", "Tipo", "Fecha", "Turno", "Cargo", "Responsable", "REM", "Apoyo", "Ausencias", "Fecha Programada", "Acciones Programadas", "Trabajos Realizados"])
+            ws.append(["ID", "Tipo", "Fecha", "Turno", "Cargo", "Responsable", "REM", "Apoyo", "Ausencias", "Fecha Programada", "Acciones Programadas", "Equipo y Acciones", "Equipamiento y Acciones"])
 
             for reg in registros:
                 trab_texto = ""
@@ -700,12 +771,39 @@ class RelatorioManutencaoApp(App):
                         eq = t.get("local", t.get("equipamento", "")).strip()
                         ac = t.get("acao", "").strip()
                         if eq or ac:
-                            partes.append(f"Equipo: {eq} - Acción: {ac}")
-                    trab_texto = " | ".join(partes)
+                            partes.append(f"Equipo: {valor_ou_na(eq)} - Acción: {valor_ou_na(ac)}")
+                    trab_texto = " | ".join(partes) if partes else "N/A"
                 except:
-                    trab_texto = str(reg[11])
+                    trab_texto = valor_ou_na(reg[11])
 
-                ws.append([reg[0], reg[1], reg[2], reg[3] or "", reg[4], reg[5], reg[6], reg[7], reg[8], reg[9], reg[10], trab_texto])
+                equip_texto = ""
+                try:
+                    lista_e = json.loads(reg[12] or "[]")
+                    partes_e = []
+                    for e in lista_e:
+                        eqp = e.get("equipamiento", "").strip()
+                        ac = e.get("acao", "").strip()
+                        if eqp or ac:
+                            partes_e.append(f"Equipamiento: {valor_ou_na(eqp)} - Acción: {valor_ou_na(ac)}")
+                    equip_texto = " | ".join(partes_e) if partes_e else "N/A"
+                except:
+                    equip_texto = valor_ou_na(reg[12])
+
+                ws.append([
+                    reg[0],
+                    valor_ou_na(reg[1]),
+                    valor_ou_na(reg[2]),
+                    valor_ou_na(reg[3]),
+                    valor_ou_na(reg[4]),
+                    valor_ou_na(reg[5]),
+                    valor_ou_na(reg[6]),
+                    valor_ou_na(reg[7]),
+                    valor_ou_na(reg[8]),
+                    valor_ou_na(reg[9]),
+                    valor_ou_na(reg[10]),
+                    trab_texto,
+                    equip_texto
+                ])
 
             nome_xlsx = "Historial_Reportes_REM.xlsx"
             pasta_temp = self.user_data_dir if platform == 'android' else '.'
@@ -729,7 +827,7 @@ class RelatorioManutencaoApp(App):
             from fpdf import FPDF
             pdf = FPDF()
             pdf.add_page()
-            def texto_limpo(texto): return texto.encode('latin-1', 'ignore').decode('latin-1')
+            def texto_limpo(texto): return valor_ou_na(texto).encode('latin-1', 'ignore').decode('latin-1')
 
             if os.path.exists(CAMINHO_LOGO):
                 try:
@@ -764,15 +862,40 @@ class RelatorioManutencaoApp(App):
 
             pdf.set_font("Arial", 'B', 14)
             pdf.cell(190, 8, txt="Trabajos Realizados", ln=True)
+            tem_trabalho = False
             for item in self.lista_trabalhos:
-                loc_txt = texto_limpo(item["local"].text.strip())
-                ac_txt = texto_limpo(item["acao"].text.strip())
-                if loc_txt or ac_txt:
+                loc_raw = item["local"].text.strip()
+                ac_raw = item["acao"].text.strip()
+                if loc_raw or ac_raw:
+                    tem_trabalho = True
                     pdf.set_font("Arial", 'B', 12)
-                    pdf.cell(190, 8, txt=f"Equipo: {loc_txt}", ln=True)
+                    pdf.cell(190, 8, txt="Equipo:", ln=True)
                     pdf.set_font("Arial", '', 12)
-                    pdf.multi_cell(0, 8, txt=f"Accion: {ac_txt}")
-                    pdf.ln(2)
+                    pdf.multi_cell(0, 8, txt=texto_limpo(loc_raw))
+                    pdf.set_font("Arial", 'B', 12)
+                    pdf.cell(190, 8, txt="Accion:", ln=True)
+                    pdf.set_font("Arial", '', 12)
+                    pdf.multi_cell(0, 8, txt=texto_limpo(ac_raw))
+                    pdf.ln(3)
+
+            for item in self.lista_equipamientos:
+                eqp_raw = item["equipamiento"].text.strip()
+                ac_raw = item["acao"].text.strip()
+                if eqp_raw or ac_raw:
+                    tem_trabalho = True
+                    pdf.set_font("Arial", 'B', 12)
+                    pdf.cell(190, 8, txt="Equipamiento:", ln=True)
+                    pdf.set_font("Arial", '', 12)
+                    pdf.multi_cell(0, 8, txt=texto_limpo(eqp_raw))
+                    pdf.set_font("Arial", 'B', 12)
+                    pdf.cell(190, 8, txt="Accion:", ln=True)
+                    pdf.set_font("Arial", '', 12)
+                    pdf.multi_cell(0, 8, txt=texto_limpo(ac_raw))
+                    pdf.ln(3)
+
+            if not tem_trabalho:
+                pdf.set_font("Arial", '', 12)
+                pdf.cell(190, 8, txt="N/A", ln=True)
 
             pdf.ln(5)
             pdf.set_font("Arial", 'B', 14)
@@ -803,22 +926,34 @@ class RelatorioManutencaoApp(App):
         texto = f"🏢 *REM Industries*\n"
         texto += f"📋 *REPORTE DE MANTENIMIENTO DIARIO*\n\n"
 
-        texto += f"🔧 *Tipo:* {self.spin_tipo.text}\n"
-        texto += f"📅 *Fecha:* {self.btn_data.text}\n"
-        texto += f"🕒 *Turno:* {self.campo_turno.text}\n"
-        texto += f"👷 *Cargo:* {self.campo_cargo.text}\n"
-        texto += f"👤 *Responsable:* {self.campo_resp.text}\n\n"
+        texto += f"🔧 *Tipo:* {valor_ou_na(self.spin_tipo.text)}\n"
+        texto += f"📅 *Fecha:* {valor_ou_na(self.btn_data.text)}\n"
+        texto += f"🕒 *Turno:* {valor_ou_na(self.campo_turno.text)}\n"
+        texto += f"👷 *Cargo:* {valor_ou_na(self.campo_cargo.text)}\n"
+        texto += f"👤 *Responsable:* {valor_ou_na(self.campo_resp.text)}\n\n"
 
-        texto += f"👥 *EQUIPO PRESENTE*\n🔸 *REM:* {self.campo_rem.text}\n🤝 *Apoyo:* {self.campo_apoio.text}\n❌ *Ausencias:* {self.campo_ausencias.text}\n\n"
-        texto += f"🛠️ *TRABAJOS REALIZADOS*\n"
+        texto += f"👥 *EQUIPO PRESENTE*\n🔸 *REM:* {valor_ou_na(self.campo_rem.text)}\n🤝 *Apoyo:* {valor_ou_na(self.campo_apoio.text)}\n❌ *Ausencias:* {valor_ou_na(self.campo_ausencias.text)}\n\n"
+        texto += f"🛠️ *TRABAJOS REALIZADOS*\n\n"
 
+        tem_trabalho = False
         for item in self.lista_trabalhos:
             loc = item['local'].text.strip()
             ac = item['acao'].text.strip()
             if loc or ac:
-                texto += f"📍 *Equipo:* {loc}\n⚙️ *Acción:* {ac}\n\n"
+                tem_trabalho = True
+                texto += f"📍 *Equipo:*\n{valor_ou_na(loc)}\n\n⚙️ *Acción:*\n{valor_ou_na(ac)}\n\n"
 
-        texto += f"⏳ *PENDIENTE Y PLANIFICACIÓN*\n📅 *Fecha:* {self.btn_plan_data.text}\n📝 *Acciones:* {self.campo_plan_acoes.text}\n"
+        for item in self.lista_equipamientos:
+            eqp = item['equipamiento'].text.strip()
+            ac = item['acao'].text.strip()
+            if eqp or ac:
+                tem_trabalho = True
+                texto += f"🏭 *Equipamiento:*\n{valor_ou_na(eqp)}\n\n⚙️ *Acción:*\n{valor_ou_na(ac)}\n\n"
+
+        if not tem_trabalho:
+            texto += "N/A\n\n"
+
+        texto += f"⏳ *PENDIENTE Y PLANIFICACIÓN*\n📅 *Fecha:* {valor_ou_na(self.btn_plan_data.text)}\n📝 *Acciones:*\n{valor_ou_na(self.campo_plan_acoes.text)}\n"
 
         texto_codificado = urllib.parse.quote(texto)
         webbrowser.open(f"https://wa.me/?text={texto_codificado}")
